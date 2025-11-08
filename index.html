@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PassCMZ</title>
+  <meta name="description" content="Generador seguro de contraseñas únicas">
+  <meta name="theme-color" content="#1a1a1a" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-512.png" />
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #1a1a1a;
+      color: white;
+      min-height: 100vh;
+      padding: 12px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent,
+        transparent 39px,
+        #3a3a3a 39px,
+        #3a3a3a 40px
+      );
+    }
+
+    .interface-frame {
+      max-width: 600px;
+      margin: 20px auto;
+      border: 2px solid #aaaaaa;
+      border-radius: 20px;
+      padding: 18px;
+    }
+
+    .app-title {
+      font-family: Arial, sans-serif;
+      font-weight: bold;
+      font-size: 28px;
+      text-align: center;
+      margin-bottom: 16px;
+      color: white;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+      font-family: Arial, sans-serif;
+    }
+
+    .buttons-row {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: bold;
+      font-family: Arial, sans-serif;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      transform: scale(1.03);
+      box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-blue {
+      background: #1e88e5;
+      color: white;
+      flex: 1;
+      min-width: 80px;
+    }
+
+    .btn-red {
+      background: #e53935;
+      color: white;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+
+    .btn-copy, .btn-toggle {
+      background: #6c757d;
+      color: white;
+      padding: 4px 8px;
+      font-size: 12px;
+      margin-left: 6px;
+    }
+
+    .viewer {
+      background: white;
+      border: 2px solid #aaaaaa;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 16px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .entry {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      flex-wrap: wrap;
+    }
+
+    .entry-label {
+      color: #b71c1c;
+      font-weight: bold;
+      font-family: Arial, sans-serif;
+      flex-grow: 1;
+      word-break: break-word;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-mask {
+      color: #999;
+      letter-spacing: 2px;
+    }
+
+    #list {
+      margin-top: 8px;
+    }
+
+    .placeholder {
+      color: #777;
+      font-style: italic;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .btn {
+        padding: 7px 10px;
+        font-size: 13px;
+      }
+      .buttons-row {
+        flex-direction: column;
+      }
+      .btn-blue {
+        width: 100%;
+        text-align: center;
+      }
+      .entry-label {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="interface-frame">
+    <h1 class="app-title">PassCMZ</h1>
+    
+    <input type="text" id="label" placeholder="Nombre (ej: Gmail, Banco...)" />
+
+    <div class="buttons-row">
+      <button class="btn btn-blue" onclick="generateAndSave()">Generar</button>
+      <button class="btn btn-blue" onclick="downloadAll()">Descargar</button>
+    </div>
+
+    <div class="viewer">
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <script>
+    let passwords = JSON.parse(localStorage.getItem('passwords') || '[]');
+
+    function generatePassword() {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      const length = Math.floor(Math.random() * 3) + 6;
+      let pwd = '';
+      for (let i = 0; i < length; i++) {
+        pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      if (passwords.some(p => p.password === pwd)) {
+        return generatePassword();
+      }
+      return pwd;
+    }
+
+    function generateAndSave() {
+      const label = document.getElementById('label').value.trim();
+      if (!label) { alert('Ingresa un nombre.'); return; }
+      const pwd = generatePassword();
+      passwords.push({ label, password: pwd, visible: false });
+      localStorage.setItem('passwords', JSON.stringify(passwords));
+      renderList();
+      document.getElementById('label').value = '';
+    }
+
+    function deleteEntry(index) {
+      passwords.splice(index, 1);
+      localStorage.setItem('passwords', JSON.stringify(passwords));
+      renderList();
+    }
+
+    function toggleVisibility(index) {
+      passwords[index].visible = !passwords[index].visible;
+      localStorage.setItem('passwords', JSON.stringify(passwords));
+      renderList();
+    }
+
+    function copyToClipboard(text) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => {
+          // Opcional: feedback visual
+        });
+      } else {
+        // Fallback para navegadores antiguos
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
+    }
+
+    function renderList() {
+      const list = document.getElementById('list');
+      if (passwords.length === 0) {
+        list.innerHTML = '<p class="placeholder">No hay contraseñas guardadas.</p>';
+        return;
+      }
+      list.innerHTML = passwords.map((item, i) => {
+        const displayText = item.visible ? item.password : '••••••••';
+        return `
+          <div class="entry">
+            <span class="entry-label">
+              ${item.label}: 
+              <span>${displayText}</span>
+            </span>
+            <div>
+              <button class="btn btn-copy" onclick="copyToClipboard('${item.password}')">Copiar</button>
+              <button class="btn btn-toggle" onclick="toggleVisibility(${i})">
+                ${item.visible ? 'Ocultar' : 'Mostrar'}
+              </button>
+              <button class="btn btn-red" onclick="deleteEntry(${i})">Borrar</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function downloadAll() {
+      if (passwords.length === 0) {
+        alert('No hay contraseñas para descargar.');
+        return;
+      }
+      const content = passwords.map(p => `${p.label}: ${p.password}`).join('\n');
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'PassCMZ_contrasenas.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(console.warn);
+      });
+    }
+
+    renderList();
+  </script>
+</body>
+</html>
